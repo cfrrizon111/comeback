@@ -1,26 +1,16 @@
-# Comeback OS V8 — Futuristic Foundation
+# Comeback OS · The Whole Journey
 
-A responsive, offline-first personal operating system for learning, career development and daily execution.
+An offline-first study app for the 2.5-year plan: Python data science (Books 1–8), DSA with C++ (Volumes 1–6) and Market Mastery trading (Volumes 1–10).
 
-## Deploy on GitHub Pages
-1. Export a JSON backup from the current installed app before upgrading.
-2. Upload `index.html`, `manifest.json`, `sw.js`, `icon-192.png`, and `icon-512.png` to the repository root.
-3. In GitHub repository Settings → Pages, deploy from the `main` branch and `/ (root)`.
-4. Open the published site in Chrome. The service worker cache is versioned `comeback-v8`; reload after deployment.
+- **Today**: the day's four slots, 10-minute review (1 day / 1 week / 1 month), monthly self-test, minimum-day mode, "I missed this day" (moves the whole plan).
+- **Journey**: progress per track, master timeline, checkpoints with live dates.
+- **Books**: every Python book-day, DSA section and trading section with its date and status.
+- **Career**: target roles, application tracker, project idea bank and data sources, freelancing steps, free resources, interview checklist.
+- **More**: calendar (Fridays, Eid, catch-up weeks), monthly review, paper-trading journal with the 1% risk check, the full study guide, backup and settings.
 
-## V8 Phase 1 changes
-- Futuristic dark visual system with responsive desktop sidebar and mobile bottom navigation.
-- Existing modules and records retained; old sections remain available through navigation and All modules.
-- New Career Command Center.
-- New Skill Matrix, Job & Internship Pipeline, Interview Preparation, and Certificates modules.
-- New collections are initialized when absent; existing IndexedDB collections are not deleted or renamed.
-- Updated service-worker cache name and PWA metadata.
-- Fixed weekly planned-versus-actual analytics to calculate planned time across each day’s schedule mode.
+Data is stored in IndexedDB database `comeback`, store `kv`, under the key `journey.state`. Existing keys from older versions are never changed, and Export backup saves all of them.
 
-## Data and upgrade safety
-Comeback OS stores records in IndexedDB on the current browser/device. It does not currently sync to a server. Export a JSON backup before deploying an update. This release retains the existing database name (`comeback`) and object store (`kv`) and adds new keys only. It does not migrate, clear, or overwrite existing records during startup.
+Deploy: put these files at the repository root and enable GitHub Pages (branch `main`, folder `/`).
 
-## Important limitations
-- The optional PIN is an interface lock, not encryption.
-- Cloud sync, server-side authentication, AI integration and reliable background notifications are not included in Phase 1.
-- Skill levels and career readiness are user-entered evidence trackers, not automated hiring predictions.
+## Older version
+The previous Comeback OS V8 app lives in `v8/`. It uses the same database, so tasks, grades, flashcards and other older records stay available there.
