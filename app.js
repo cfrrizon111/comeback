@@ -54,7 +54,7 @@ const DB = {
 };
 const KEY = 'journey.state';
 let S = null;
-const blank = () => ({ v: 1, done: {}, missed: [], tests: {}, reviews: {}, apps: [], trades: [], checks: {}, projects: {}, settings: { balance: 1000 }, created: todayISO() });
+const blank = () => ({ v: 1, done: {}, missed: [], tests: {}, reviews: {}, apps: [], trades: [], checks: {}, projects: {}, settings: { balance: 1000, name: 'Fardin' }, focus: [], focusLive: null, created: todayISO() });
 let saveT = null;
 function save() { clearTimeout(saveT); saveT = setTimeout(() => DB.set(KEY, S), 150); }
 
@@ -142,78 +142,92 @@ const trackColor = { py: 'var(--py)', dsa: 'var(--ds)', tr: 'var(--tr)' };
 
 /* ---------------- TODAY ---------------- */
 let cursor = todayISO();
-function orbitDial(i) {
-  const it = P.seq[i]; const rings = [];
-  const pyS = ['a', 'b'].filter(k => it[k]);
-  if (pyS.length) rings.push(['var(--py)', pyS.filter(k => isDone(i, k)).length / pyS.length]);
-  if (it.d) rings.push(['var(--ds)', isDone(i, 'd') ? 1 : 0]);
-  if (it.t) rings.push(['var(--tr)', isDone(i, 't') ? 1 : 0]);
-  const R = [54, 42, 30];
-  const arcs = rings.map(([c, p], j) => { const r = R[j], L = 2 * Math.PI * r;
-    return `<circle class="track" cx="66" cy="66" r="${r}" stroke-width="9"/><circle class="arc" cx="66" cy="66" r="${r}" stroke-width="9" stroke="${c}" stroke-dasharray="${L}" stroke-dashoffset="${L * (1 - p)}" style="filter:drop-shadow(0 0 5px ${c})"/>`; }).join('');
-  return `<div class="orbit"><svg viewBox="0 0 132 132" aria-hidden="true">${arcs}</svg><div class="center"><div><b>${Math.round(itemPct(i) * 100)}%</b><span>today</span></div></div></div>`;
-}
 const CHECK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg>';
+const IC = {
+  spark: '<svg viewBox="0 0 24 24"><path d="M4 18l5-6 4 3 7-9"/></svg>',
+  play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/></svg>',
+  chat: '<svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="13" rx="3"/><path d="M8 9.5h8M8 13h5"/></svg>',
+  flame: '<svg viewBox="0 0 24 24"><path d="M12 3c1 4 5 5.5 5 10a5 5 0 01-10 0c0-2 1-3.5 2-4.5.3 2 1.3 3 2.5 3.5C11 9 11.5 6 12 3z"/></svg>',
+  star: '<svg viewBox="0 0 24 24"><path d="M12 3l2.2 6.3L21 12l-6.8 2.7L12 21l-2.2-6.3L3 12l6.8-2.7z"/></svg>',
+  gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M4.2 7.5l2 1.2M17.8 15.3l2 1.2M4.2 16.5l2-1.2M17.8 8.7l2-1.2"/><circle cx="12" cy="12" r="7"/></svg>',
+  redo: '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 11-2.4-5.7"/><path d="M20 4v5h-5"/></svg>',
+  cup: '<svg viewBox="0 0 24 24"><path d="M5 8h11v5a5.5 5.5 0 01-11 0z"/><path d="M16 9.5h1.5a2.5 2.5 0 010 5H16"/></svg>',
+};
+const DAYNAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+function greeting() { const h = new Date().getHours(); return h < 5 ? 'Still up' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : h < 22 ? 'Good evening' : 'Still up'; }
+const userName = () => (S.settings.name || 'Fardin').trim() || 'Fardin';
+function currentBookInfo(i) {
+  const it = P.seq[i];
+  if (it.p && it.g && it.g.startsWith('py') && it.g !== 'py8') {
+    const b = P.books.find(x => x.id === it.g); let n = it.bd || (it.a.match(/Day (\d+)/) || [])[1];
+    n = n ? +n : b.lo; return { label: `Book ${b.n}`, cur: n - b.lo + 1, tot: b.hi - b.lo + 1, sub: b.title };
+  }
+  const ids = P.seq.map((x, j) => x.g === it.g ? j : -1).filter(j => j >= 0);
+  const g = P.groups[it.g] || { title: 'Market Mastery' };
+  return { label: g.title, cur: ids.indexOf(i) + 1, tot: ids.length, sub: g.kicker };
+}
 function renderToday() {
   const d = parse(cursor), k = cursor, i = SCHED.byDate[k], type = dayType(d);
   const isToday = k === todayISO();
-  const when = isToday ? 'Today' : (d < parse(todayISO()) ? 'Earlier day' : 'Coming up');
-  let h = `<div class="daynav"><button class="btn" data-nav="-1" aria-label="Previous day">&#8249;</button>
-    <span class="chip ${isToday ? 'gold' : ''}">${when}</span>
-    <button class="btn" data-nav="1" aria-label="Next day">&#8250;</button></div>`;
-  let hero = `<div class="card hero" style="margin-top:12px"><div class="today-hero"><div>
-      <div class="wd">${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getDay()]}</div>
-      <div class="date">${d.getDate()} ${MON[d.getMonth()]}</div><div class="wd">${d.getFullYear()}</div>`;
-  if (i !== undefined) {
-    const it = P.seq[i], g = P.groups[it.g] || { kicker: 'Trading', title: 'Market Mastery' };
-    hero += `<div class="focus">${esc(g.title)}<small>${esc(g.kicker)}, plan day ${i + 1} of ${P.seq.length}</small></div></div>${orbitDial(i)}</div>
-      <div class="legend">${it.p ? '<span><i style="--c:var(--py)"></i>Python</span>' : ''}${it.d ? '<span><i style="--c:var(--ds)"></i>DSA</span>' : ''}${it.t ? '<span><i style="--c:var(--tr)"></i>Trading</span>' : ''}
-      ${S.done[i] && S.done[i].m ? '<span class="chip gold">Minimum day</span>' : ''}</div></div>`;
-  } else {
-    const label = S.missed.includes(k) ? 'Missed' : type === 'Rest' ? 'Rest day' : type === 'Catch-up' ? 'Catch-up week' : type.startsWith('Eid') ? type : d < START ? 'Before the plan' : 'Free';
-    hero += `<div class="focus">${esc(label)}</div></div></div></div>`;
+  let h = `<div class="top"><div><div class="dateline"><span class="moon"></span><span class="eyebrow">${DAYNAMES[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}</span></div>
+    <h1>${isToday ? `${greeting()}, <em>${esc(userName())}</em>.` : (d < parse(todayISO()) ? 'Looking back.' : 'Looking ahead.')}</h1></div>
+    <a class="iconbtn" href="#/settings" aria-label="Settings">${IC.gear}</a></div>`;
+  if (!isToday) h += `<button class="btn small outline-gold" data-nav="0">Back to today</button>`;
+  if (i === undefined) {
+    if (d < START) h += `<div class="banner">The plan starts on <b>${fmt(START)}</b>. Book 1 Days 1–${P.cal.doneUpto} are already done.</div>`;
+    else if (S.missed.includes(k)) h += `<div class="banner miss"><b>Marked as missed.</b> This day’s work moved to the next study day. <button class="btn small" data-unmiss="${k}">Undo</button></div>`;
+    else if (type === 'Rest') h += `<div class="card brief"><div class="eyebrow gold">Friday</div><h2 style="margin-top:8px">Rest, then a short review.</h2>${checklist('friday.' + k, P.guide.friday, 'var(--gold)')}</div>`;
+    else if (type === 'Catch-up') h += `<div class="card brief"><div class="eyebrow gold">Catch-up week</div><h2 style="margin-top:8px">No new material this week.</h2><p>Finish unfinished days, redo wrong answers, take the monthly self-test and fill in the monthly review.</p></div>` + unfinishedList();
+    else if (type.startsWith('Eid')) h += `<div class="card brief"><div class="eyebrow gold">${type}</div><h2 style="margin-top:8px">Eid Mubarak.</h2><p>Fully off. Family first; the plan waits.</p></div>`;
+    else if (d > SCHED.end) h += `<div class="card brief"><h2>The plan is complete.</h2><p>Every day of the journey is behind you.</p></div>`;
+    view.innerHTML = h; bindToday(); return;
   }
-  h += hero;
-  if (!isToday) h += `<div style="text-align:center"><button class="btn small ghost" data-nav="0">Back to today</button></div>`;
-  if (d < START) h += `<div class="banner cu">The plan starts on ${fmt(START)}. Book 1 Days 1–${P.cal.doneUpto} are already done.</div>`;
-  if (S.missed.includes(k)) h += `<div class="banner miss"><b>Marked as missed.</b> This day’s work moved to the next study day. <button class="btn small" data-unmiss="${k}">Undo</button></div>`;
-  if (i === undefined && d >= START && !S.missed.includes(k)) {
-    if (type === 'Rest') h += `<div class="banner rest"><b>Friday is for rest.</b> Then take an hour for the weekly review.</div>${checklist('friday.' + k, P.guide.friday, 'var(--py)')}`;
-    else if (type === 'Catch-up') h += `<div class="banner cu"><b>Catch-up week.</b> No new material: finish unfinished days, redo wrong answers, take the monthly self-test and fill in the monthly review.</div>` + unfinishedList();
-    else if (type.startsWith('Eid')) h += `<div class="banner eid"><b>${type}: fully off.</b> Eid Mubarak. Family first; the plan waits.</div>`;
-    else if (d > SCHED.end) h += `<div class="banner cu"><b>The plan is complete.</b> Every day of the journey is behind you.</div>`;
+  const it = P.seq[i], bi = currentBookInfo(i), slots = slotsOf(it).filter(([s]) => !(s === 'a' && !it.p));
+  const doneN = slots.filter(([s]) => isDone(i, s)).length, mday = S.done[i] && S.done[i].m, st = streak();
+  const dotsN = Math.min(bi.tot, 18), off = Math.max(0, Math.min(bi.cur - Math.ceil(dotsN / 2), bi.tot - dotsN));
+  let dots = ''; for (let j = 1; j <= dotsN; j++) { const n = off + j; dots += `<i class="${n < bi.cur ? 'on' : n === bi.cur ? 'now' : ''}"></i>`; }
+  h += `<div class="card warm"><div class="eyebrow gold" style="position:relative;z-index:1">${esc(bi.label)}</div>
+    <div class="hero"><div><div class="bignum">${bi.cur}<small>/ ${bi.tot}</small></div>
+      <p style="font-size:17px;margin-top:12px">${esc(bi.sub)} · ${bi.tot - bi.cur} days to go</p></div>
+      <div class="donering" style="--p:${slots.length ? Math.round(doneN / slots.length * 100) : 0}"><div><div><b>${doneN}<small>/${slots.length}</small></b><span>DONE</span></div></div></div></div>
+    <div class="row wrap" style="margin-top:16px;position:relative;z-index:1">
+      <span class="btn outline-warm small">${IC.flame}${st ? st + '-day streak' : 'Start a streak today'}</span>
+      <span class="btn outline-gold small">${IC.star}Plan day ${i + 1}</span>${mday ? '<span class="chip gold">Minimum day</span>' : ''}</div>
+    <div class="dots">${dots}</div></div>`;
+  // brief
+  const rv = it.p ? reviewFor(d) : [], first = it.p && isFirstStudyOfMonth(i);
+  const next = slots.find(([s]) => !isDone(i, s));
+  let brief = '';
+  if (next) brief += `<div class="brow"><span class="ic">${IC.play}</span><div>Start with <b>${esc(next[1])}</b>${next[0] === 'a' ? ': ' + esc(shortText(it.a)) : ''}.</div></div>`;
+  else brief += `<div class="brow"><span class="ic">${IC.star}</span><div>Everything for today is done. <span class="g">Rest well.</span></div></div>`;
+  if (rv.length) brief += `<div class="brow"><span class="ic">${IC.redo}</span><div>Warm up with 10 minutes of review: ${rv.map(([t, n]) => `<b>Day ${n}</b> <span class="muted">(${t.toLowerCase()})</span>`).join(', ')}.</div></div>`;
+  if (first) brief += `<div class="brow"><span class="ic">${IC.chat}</span><div>It’s the first study day of the month: time for your <span class="g">monthly self-test</span>.</div></div>`;
+  if (d.getDay() === 6 && it.dv && !(it.dv === 1 && it.dc < 2)) brief += `<div class="brow"><span class="ic">${IC.spark}</span><div>A Codeforces round tonight is <span class="g">optional</span>. No pressure.</div></div>`;
+  h += `<div class="card brief"><div class="row between"><span class="eyebrow gold">${isToday ? (new Date().getHours() < 12 ? 'Morning brief' : 'Evening brief') : 'Brief'}</span></div>${brief}</div>`;
+  // plan
+  h += `<div class="card"><div class="eyebrow">Today’s plan</div><div style="margin-top:10px">`;
+  for (const [s, lab, time, c] of slots) {
+    let meta = time; if (s === 'd') meta = `Volume ${it.dv} · 1 h`; if (s === 't') meta = `Volume ${it.tv} · ${it.tm}`;
+    const done = isDone(i, s);
+    h += `<div class="slot ${done ? 'done' : ''}" style="--c:${c}"><button class="tick" data-tick="${i}:${s}" aria-pressed="${done}" aria-label="Mark ${lab} done">${CHECK}</button>
+      <div><div class="lab">${lab}</div><div class="tt">${esc(it[s])}</div><div class="meta">${meta}</div></div>
+      ${done ? '' : `<button class="play" data-focus="${s}" aria-label="Focus on ${lab}">${PLAY}</button>`}</div>`;
   }
-  if (i !== undefined) {
-    const it = P.seq[i], mday = S.done[i] && S.done[i].m;
-    const rv = it.p ? reviewFor(d) : [];
-    const first = it.p && isFirstStudyOfMonth(i);
-    if (rv.length || first) {
-      h += `<h2 style="--acc:var(--vio)">Warm up with 10 minutes of review</h2><div class="card">`;
-      if (first) h += `<div class="chip vio" style="margin-bottom:10px">Monthly self-test today: 30 minutes, 20 questions</div>`;
-      h += rv.map(([t, n]) => `<div class="row" style="margin:8px 0"><span class="chip vio" style="min-width:92px;justify-content:center">${t}</span><span>Day ${n}: ${esc(PYDAYS[n] || '')}</span></div>`).join('') + `</div>`;
-    }
-    h += `<h2>Today’s plan</h2><div class="path">`;
-    for (const [s, lab, time, c] of slotsOf(it)) {
-      if (s === 'a' && !it.p) continue;
-      let meta = time;
-      if (s === 'd') meta = `Volume ${it.dv}`;
-      if (s === 't') meta = `Volume ${it.tv}, ${it.tm}`;
-      const done = isDone(i, s);
-      h += `<div class="task ${done ? 'done' : ''}" style="--c:${c}" id="task-${s}"><button class="tick" data-tick="${i}:${s}" aria-pressed="${done}" aria-label="Mark ${lab} done">${CHECK}</button>
-        <div class="body"><div class="lab"><span>${lab}</span><em>${meta}</em></div><div class="tt">${esc(it[s])}</div></div></div>`;
-    }
-    if (!it.p && it.dv) h += `<div class="task" style="--c:var(--gold)"><span class="tick" style="border-style:dashed"></span><div class="body"><div class="lab"><span>Career</span><em>2 h</em></div><div class="tt">Applications, a freelance gig or project polish</div></div></div>`;
-    h += `</div>`;
-    if (d.getDay() === 6 && it.dv && !(it.dv === 1 && it.dc < 2)) h += `<div class="chip ds" style="margin:8px 0">Codeforces round tonight? Optional, no pressure.</div>`;
-    h += `<div class="grid2" style="margin-top:16px">
-      <button class="btn" data-minday="${i}">${mday ? 'Undo minimum day' : 'Bad day: 45-min minimum'}</button>
-      <button class="btn danger" data-miss="${k}">I missed this day</button></div>`;
-  }
-  h += `<h2>This week</h2>${weekStrip(d)}`;
-  view.innerHTML = h;
-  view.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { const n = +b.dataset.nav; cursor = n === 0 ? todayISO() : iso(addDays(parse(cursor), n)); renderToday(); });
-  view.querySelectorAll('[data-tick]').forEach(b => b.onclick = () => { const [i, s] = b.dataset.tick.split(':'); toggle(+i, s); const was = isDone(+i, s); renderToday();
-    if (was) { const el = $('#task-' + s); if (el) el.classList.add('burst'); } });
+  if (!it.p && it.dv) h += `<div class="slot" style="--c:var(--gold)"><span class="tick" style="border-style:dashed"></span><div><div class="lab">Career</div><div class="tt">Applications, a freelance gig or project polish</div><div class="meta">2 h</div></div><span></span></div>`;
+  h += `</div></div>`;
+  h += `<div class="card calm"><div class="row between"><div class="row">${IC.redo.replace('<svg', '<svg style="width:26px;height:26px;fill:none;stroke:var(--tr);stroke-width:2"')}<b style="font-size:20px">Minimum day</b></div></div>
+    <p class="muted" style="margin-top:6px">A rough day? 25 minutes of Python, one DSA problem, 5 minutes of trading and a one-line log keeps the chain alive.</p>
+    <div class="row wrap" style="margin-top:12px"><button class="btn small" data-minday="${i}">${mday ? 'Undo minimum day' : 'Use a minimum day'}</button><button class="btn small danger" data-miss="${k}">I missed this day</button></div></div>`;
+  view.innerHTML = h; bindToday();
+}
+function shortText(t) { t = String(t).replace(/^Day \d+ · B\d · /, ''); return t.length > 60 ? t.slice(0, 58) + '…' : t; }
+function bindToday() {
+  view.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { cursor = todayISO(); renderToday(); });
+  view.querySelectorAll('[data-tick]').forEach(b => b.onclick = () => { const [i, s] = b.dataset.tick.split(':'); toggle(+i, s); renderToday(); });
+  view.querySelectorAll('[data-focus]').forEach(b => b.onclick = () => { const it = P.seq[SCHED.byDate[cursor]]; const s = b.dataset.focus;
+    FOCUS.pick = { s, label: { a: 'Python book-day', b: 'Python add-on', d: 'DSA', t: 'Trading' }[s], c: { a: 'var(--py)', b: 'var(--py)', d: 'var(--ds)', t: 'var(--tr)' }[s], i: SCHED.byDate[cursor] }; go('#/focus'); });
   view.querySelectorAll('[data-minday]').forEach(b => b.onclick = () => { const i = +b.dataset.minday; S.done[i] ||= {}; S.done[i].m = !S.done[i].m; save(); if (S.done[i].m) showMinimum(); renderToday(); });
   view.querySelectorAll('[data-miss]').forEach(b => b.onclick = () => confirmMiss(b.dataset.miss));
   view.querySelectorAll('[data-unmiss]').forEach(b => b.onclick = () => { S.missed = S.missed.filter(x => x !== b.dataset.unmiss); save(); schedule(); renderToday(); toast('Restored. Later days moved back.'); });
@@ -221,6 +235,71 @@ function renderToday() {
   bindChecks();
 }
 function isFirstStudyOfMonth(i) { if (i === 0) return false; const a = SCHED.dateOf[i], b = SCHED.dateOf[i - 1]; return a.getMonth() !== b.getMonth(); }
+
+/* ---------------- FOCUS ---------------- */
+const FOCUS = { pick: null, goal: 25 };
+let focusTick = null;
+function focusMinutes(from, to) { return (S.focus || []).filter(f => f.date >= from && f.date <= to).reduce((a, f) => a + f.mins, 0); }
+const fmtMin = m => m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
+function renderFocus() {
+  clearInterval(focusTick);
+  const live = S.focusLive;
+  if (live) return renderTimer();
+  const i = SCHED.byDate[todayISO()], it = i !== undefined ? P.seq[i] : null;
+  const opts = [];
+  if (it) { if (it.a && it.p) opts.push({ s: 'a', label: 'Python book-day', c: 'var(--py)', i }); if (it.b && it.p) opts.push({ s: 'b', label: 'Python add-on', c: '#7CC4FF', i }); if (it.d) opts.push({ s: 'd', label: 'DSA', c: 'var(--ds)', i }); if (it.t) opts.push({ s: 't', label: 'Trading', c: 'var(--tr)', i }); }
+  [['Review', '#E58BD8'], ['Project work', '#F5C86A'], ['Codeforces', '#F07A86'], ['Spanish', '#7CC4FF'], ['Exercise', '#79D98B']].forEach(([l, c]) => opts.push({ label: l, c }));
+  if (!FOCUS.pick) FOCUS.pick = opts[0];
+  const today = todayISO(), t = parse(today);
+  const wkStart = iso(addDays(t, -6)), pwStart = iso(addDays(t, -13)), pwEnd = iso(addDays(t, -7));
+  const mToday = focusMinutes(today, today), mWeek = focusMinutes(wkStart, today), mPrev = focusMinutes(pwStart, pwEnd), diff = mWeek - mPrev;
+  let h = `<div class="eyebrow">Deep work</div><h1>Focus</h1><p class="lede">One thing. Full attention. Every minute you finish is logged to your journey.</p>
+  <div class="card"><div class="eyebrow">What are you working on?</div><div class="chips" style="margin-top:14px">
+  ${opts.map((o, j) => `<button class="pick ${FOCUS.pick && FOCUS.pick.label === o.label ? 'on' : ''}" style="--c:${o.c}" data-pk="${j}"><i></i>${esc(o.label)}</button>`).join('')}</div>
+  <input id="customFocus" placeholder="…or type something else" style="margin-top:14px" value="${FOCUS.pick && FOCUS.pick.custom ? esc(FOCUS.pick.label) : ''}">
+  <div class="eyebrow" style="margin-top:22px">Goal</div><div class="chips" style="margin-top:12px">
+  ${[25, 30, 45, 60, 90, 120].map(m => `<button class="pick sq ${FOCUS.goal === m ? 'on' : ''}" data-goal="${m}">${m < 60 ? m + ' min' : m === 60 ? '1h' : m === 90 ? '1h 30m' : '2h'}</button>`).join('')}</div>
+  <button class="btn gold wide" id="startFocus" style="margin-top:22px">${PLAY}Start focus</button></div>
+  <div class="grid3"><div class="stat"><b style="color:var(--gold)">${fmtMin(mToday)}</b><span>Today</span></div><div class="stat"><b>${fmtMin(mWeek)}</b><span>7 days</span></div>
+  <div class="stat"><b class="${diff >= 0 ? 'good' : 'bad'}">${diff >= 0 ? '↑' : '↓'}${fmtMin(Math.abs(diff))}</b><span>vs last week</span></div></div>
+  <div class="card"><div class="eyebrow">Last 7 days</div><div class="bars">`;
+  const vals = []; for (let j = 6; j >= 0; j--) { const dd = addDays(t, -j); vals.push([dd, focusMinutes(iso(dd), iso(dd))]); }
+  const mx = Math.max(60, ...vals.map(v => v[1]));
+  h += vals.map(([dd, m]) => `<div><small class="muted" style="font-size:11px">${m ? fmtMin(m) : ''}</small><i class="${m ? '' : 'zero'}" style="height:${Math.max(4, m / mx * 100)}%"></i><span>${WD[dd.getDay()][0]}</span></div>`).join('') + `</div></div>`;
+  const recent = (S.focus || []).slice(-6).reverse();
+  if (recent.length) h += `<div class="card"><div class="eyebrow">Recent sessions</div><ul class="list" style="margin-top:6px">${recent.map(f => `<li><span style="flex:1">${esc(f.label)}</span><span class="muted">${fmtMin(f.mins)} · ${fmtS(parse(f.date))}</span></li>`).join('')}</ul></div>`;
+  view.innerHTML = h;
+  view.querySelectorAll('[data-pk]').forEach(b => b.onclick = () => { FOCUS.pick = opts[+b.dataset.pk]; renderFocus(); });
+  view.querySelectorAll('[data-goal]').forEach(b => b.onclick = () => { FOCUS.goal = +b.dataset.goal; renderFocus(); });
+  $('#customFocus').oninput = e => { const v = e.target.value.trim(); if (v) { FOCUS.pick = { label: v, c: 'var(--gold)', custom: true }; view.querySelectorAll('[data-pk]').forEach(x => x.classList.remove('on')); } };
+  $('#startFocus').onclick = () => { const p = FOCUS.pick || opts[0]; S.focusLive = { label: p.label, s: p.s || null, i: p.i ?? null, goal: FOCUS.goal, start: Date.now(), paused: 0, pausedAt: null }; save(); renderTimer(); };
+}
+function liveElapsed(L) { const now = L.pausedAt || Date.now(); return Math.max(0, (now - L.start - L.paused) / 1000); }
+function renderTimer() {
+  const L = S.focusLive; const goal = L.goal * 60;
+  view.innerHTML = `<div class="eyebrow">Deep work</div><h1>Focus</h1><p class="lede">Phone face down. One thing only.</p>
+    <div class="timer"><div class="dial" id="dial"><div><div><div class="clock" id="clock">--:--</div><div class="what">${esc(L.label)}</div><div class="small muted" id="goalTxt"></div></div></div></div></div>
+    <div class="grid2" style="margin-top:22px"><button class="btn" id="pauseF">${L.pausedAt ? 'Resume' : 'Pause'}</button><button class="btn gold" id="endF">Finish and log</button></div>
+    <div style="text-align:center;margin-top:12px"><button class="btn ghost small" id="cancelF">Discard session</button></div>`;
+  const draw = () => { const e = liveElapsed(L), left = Math.max(0, goal - e); const show = left > 0 ? left : e - goal;
+    const mm = Math.floor(show / 60), ss = Math.floor(show % 60);
+    const c = $('#clock'); if (!c) return clearInterval(focusTick);
+    c.textContent = `${left > 0 ? '' : '+'}${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+    $('#dial').style.setProperty('--p', Math.min(100, e / goal * 100).toFixed(1));
+    $('#goalTxt').textContent = left > 0 ? `of ${fmtMin(L.goal)}` : 'Goal reached. Keep going or finish.';
+    document.title = `${c.textContent} · Focus`;
+    if (left <= 0 && !L.rang) { L.rang = true; save(); try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) {} toast('Goal reached. Well done.'); } };
+  draw(); clearInterval(focusTick); focusTick = setInterval(draw, 1000);
+  $('#pauseF').onclick = () => { if (L.pausedAt) { L.paused += Date.now() - L.pausedAt; L.pausedAt = null; } else L.pausedAt = Date.now(); save(); renderTimer(); };
+  $('#cancelF').onclick = () => { if (confirm('Discard this session? Nothing will be logged.')) { S.focusLive = null; save(); clearInterval(focusTick); document.title = 'Comeback OS'; renderFocus(); } };
+  $('#endF').onclick = () => { const mins = Math.round(liveElapsed(L) / 60); clearInterval(focusTick); document.title = 'Comeback OS';
+    S.focus ||= []; if (mins > 0) S.focus.push({ date: todayISO(), label: L.label, mins });
+    const slot = L.s, idx = L.i; S.focusLive = null; save();
+    if (mins > 0 && slot && idx !== null && !isDone(idx, slot)) {
+      sheet(`<h2>Logged ${fmtMin(mins)}.</h2><p>Mark “${esc(L.label)}” as done for today?</p><div class="grid2" style="margin-top:14px"><button class="btn gold" id="yesDone">Mark done</button><button class="btn" id="noDone">Not yet</button></div>`);
+      $('#yesDone').onclick = () => { toggle(idx, slot); closeSheet(); renderFocus(); }; $('#noDone').onclick = () => { closeSheet(); renderFocus(); };
+    } else { toast(mins > 0 ? `Logged ${fmtMin(mins)}` : 'Too short to log'); renderFocus(); } };
+}
 function weekStrip(d) {
   let h = '<div class="week">';
   const ws = addDays(d, -((d.getDay() + 1) % 7)); // Saturday
@@ -536,16 +615,18 @@ function renderGuide() {
 
 /* ---------------- MORE / SETTINGS ---------------- */
 function renderMore() {
-  view.innerHTML = `<h1>More</h1><div class="morelist"><a href="#/calendar" style="--c:var(--py)"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span><div><b>Calendar</b><div class="small muted">Month view with Fridays, Eid and catch-up weeks</div></div></a><a href="#/review" style="--c:var(--vio)"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 20h4l10.5-10.5a2.8 2.8 0 00-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span><div><b>Monthly review</b><div class="small muted">Self-test scores and reflection</div></div></a><a href="#/trading" style="--c:var(--tr)"><span class="ic"><svg viewBox="0 0 24 24"><path d="M3 17l5-5 4 4 8-9"/><path d="M15 7h5v5"/></svg></span><div><b>Trading journal</b><div class="small muted">Paper trades with the 1% rule built in</div></div></a><a href="#/guide" style="--c:var(--gold)"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg></span><div><b>Study guide</b><div class="small muted">Routine, rules, revision, phases and breaks</div></div></a><a href="#/settings" style="--c:var(--ds)"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M4.2 7.5l2.6 1.5M17.2 15l2.6 1.5M4.2 16.5l2.6-1.5M17.2 9l2.6-1.5"/><circle cx="12" cy="12" r="3.5"/></svg></span><div><b>Backup and settings</b><div class="small muted">Export, import and missed days</div></div></a><a href="v8/index.html" style="--c:#6C77AA"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 108-8 8 8 0 00-6 2.7"/><path d="M4 4v4h4"/></svg></span><div><b>Old Comeback OS (V8)</b><div class="small muted">Tasks, grades, flashcards and older records, same data</div></div></a></div>`;
+  view.innerHTML = `<div class="eyebrow">Me</div><h1>${esc(userName())}</h1><p class="lede">Everything else in your journey.</p><div class="morelist"><a href="#/search" style="--c:var(--sky)"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span><div><b>Search the plan</b><div class="small muted">Find any topic, section or day</div></div></a><a href="#/career" style="--c:var(--gold)"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="7.5" width="18" height="12.5" rx="2.5"/><path d="M8.5 7.5V5.5a2 2 0 012-2h3a2 2 0 012 2v2M3 13h18"/></svg></span><div><b>Career kit</b><div class="small muted">Roles, applications, projects, freelancing, interviews</div></div></a><a href="#/calendar" style="--c:var(--py)"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span><div><b>Calendar</b><div class="small muted">Month view with Fridays, Eid and catch-up weeks</div></div></a><a href="#/review" style="--c:var(--vio)"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 20h4l10.5-10.5a2.8 2.8 0 00-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span><div><b>Monthly review</b><div class="small muted">Self-test scores and reflection</div></div></a><a href="#/trading" style="--c:var(--tr)"><span class="ic"><svg viewBox="0 0 24 24"><path d="M3 17l5-5 4 4 8-9"/><path d="M15 7h5v5"/></svg></span><div><b>Trading journal</b><div class="small muted">Paper trades with the 1% rule built in</div></div></a><a href="#/guide" style="--c:var(--gold)"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg></span><div><b>Study guide</b><div class="small muted">Routine, rules, revision, phases and breaks</div></div></a><a href="#/settings" style="--c:var(--ds)"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M4.2 7.5l2.6 1.5M17.2 15l2.6 1.5M4.2 16.5l2.6-1.5M17.2 9l2.6-1.5"/><circle cx="12" cy="12" r="3.5"/></svg></span><div><b>Backup and settings</b><div class="small muted">Export, import and missed days</div></div></a><a href="v8/index.html" style="--c:#6C77AA"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 108-8 8 8 0 00-6 2.7"/><path d="M4 4v4h4"/></svg></span><div><b>Old Comeback OS (V8)</b><div class="small muted">Tasks, grades, flashcards and older records, same data</div></div></a></div>`;
 }
 function renderSettings() {
-  view.innerHTML = `<h1>Backup and settings</h1>
+  view.innerHTML = `<h1>Settings</h1>
+  <div class="card"><label style="margin-top:0">Your name</label><input id="nm" value="${esc(userName())}"></div>
   <div class="card"><b>Backup</b><p class="small muted">Saves everything in the app’s database, including data from older Comeback OS versions, to one JSON file.</p>
     <div class="row wrap"><button class="btn primary" id="exp">Export backup</button><label class="btn" style="margin:0;color:var(--ink)">Import backup<input type="file" id="imp" accept=".json" class="hidden"></label></div></div>
   <div class="card"><b>Missed days</b><p class="small muted">${S.missed.length} study day(s) marked as missed. Each one moves the rest of the plan one study day later.</p>
     <label>Mark a range as missed (illness, travel)</label><div class="grid2"><input type="date" id="m1"><input type="date" id="m2"></div>
     <div class="row wrap" style="margin-top:10px"><button class="btn" id="mrange">Mark range</button><button class="btn danger" id="mclear">Clear all missed days</button></div></div>
   <div class="card"><b>About</b><p class="small muted">Comeback OS · The Whole Journey ${P.version}. Plan starts ${fmt(START)}. Works offline once opened. Data stays on this device unless you export it.</p></div>`;
+  $('#nm').oninput = e => { S.settings.name = e.target.value; save(); };
   $('#exp').onclick = async () => { const all = await DB.all(); const blob = new Blob([JSON.stringify({ app: 'comeback-os', exported: new Date().toISOString(), kv: all }, null, 1)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `comeback-backup-${todayISO()}.json`; a.click(); toast('Backup downloaded'); };
   $('#imp').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const j = JSON.parse(await f.text()); const kv = j.kv || j;
@@ -569,17 +650,18 @@ function openSearch() {
 }
 
 /* ---------------- router ---------------- */
-const ROUTES = { today: renderToday, journey: renderJourney, books: renderBooks, career: renderCareer, more: renderMore, calendar: renderCalendar, review: renderReview, trading: renderTrading, guide: renderGuide, settings: renderSettings };
-const TABOF = { calendar: 'more', review: 'more', trading: 'more', guide: 'more', settings: 'more' };
+const ROUTES = { search: () => { renderMore(); openSearch(); }, focus: renderFocus, today: renderToday, journey: renderJourney, books: renderBooks, career: renderCareer, more: renderMore, calendar: renderCalendar, review: renderReview, trading: renderTrading, guide: renderGuide, settings: renderSettings };
+const TABOF = { search: 'more', career: 'more', calendar: 'more', review: 'more', trading: 'more', guide: 'more', settings: 'more' };
 function go(h) { location.hash = h; }
 function route() {
+  clearInterval(focusTick);
   const r = (location.hash.replace('#/', '') || 'today').split('/')[0];
   (ROUTES[r] || renderToday)();
   document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === (TABOF[r] || r)));
   view.focus({ preventScroll: true });
 }
 window.addEventListener('hashchange', () => { route(); scrollTo(0, 0); });
-$('#searchBtn').onclick = openSearch;
+
 
 (async function init() {
   await DB.open();
