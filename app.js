@@ -142,56 +142,78 @@ const trackColor = { py: 'var(--py)', dsa: 'var(--ds)', tr: 'var(--tr)' };
 
 /* ---------------- TODAY ---------------- */
 let cursor = todayISO();
+function orbitDial(i) {
+  const it = P.seq[i]; const rings = [];
+  const pyS = ['a', 'b'].filter(k => it[k]);
+  if (pyS.length) rings.push(['var(--py)', pyS.filter(k => isDone(i, k)).length / pyS.length]);
+  if (it.d) rings.push(['var(--ds)', isDone(i, 'd') ? 1 : 0]);
+  if (it.t) rings.push(['var(--tr)', isDone(i, 't') ? 1 : 0]);
+  const R = [54, 42, 30];
+  const arcs = rings.map(([c, p], j) => { const r = R[j], L = 2 * Math.PI * r;
+    return `<circle class="track" cx="66" cy="66" r="${r}" stroke-width="9"/><circle class="arc" cx="66" cy="66" r="${r}" stroke-width="9" stroke="${c}" stroke-dasharray="${L}" stroke-dashoffset="${L * (1 - p)}" style="filter:drop-shadow(0 0 5px ${c})"/>`; }).join('');
+  return `<div class="orbit"><svg viewBox="0 0 132 132" aria-hidden="true">${arcs}</svg><div class="center"><div><b>${Math.round(itemPct(i) * 100)}%</b><span>today</span></div></div></div>`;
+}
+const CHECK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 function renderToday() {
   const d = parse(cursor), k = cursor, i = SCHED.byDate[k], type = dayType(d);
   const isToday = k === todayISO();
-  let h = `<div class="daynav"><button class="btn" data-nav="-1">&#8249;</button>
-    <div style="text-align:center"><div class="kicker">${isToday ? 'Today' : (d < parse(todayISO()) ? 'Past day' : 'Upcoming')}</div><b>${WD[d.getDay()]} ${fmt(d)}</b></div>
-    <button class="btn" data-nav="1">&#8250;</button></div>`;
-  if (!isToday) h += `<div style="text-align:center;margin-top:6px"><button class="btn small ghost" data-nav="0">Back to today</button></div>`;
+  const when = isToday ? 'Today' : (d < parse(todayISO()) ? 'Earlier day' : 'Coming up');
+  let h = `<div class="daynav"><button class="btn" data-nav="-1" aria-label="Previous day">&#8249;</button>
+    <span class="chip ${isToday ? 'gold' : ''}">${when}</span>
+    <button class="btn" data-nav="1" aria-label="Next day">&#8250;</button></div>`;
+  let hero = `<div class="card hero" style="margin-top:12px"><div class="today-hero"><div>
+      <div class="wd">${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getDay()]}</div>
+      <div class="date">${d.getDate()} ${MON[d.getMonth()]}</div><div class="wd">${d.getFullYear()}</div>`;
+  if (i !== undefined) {
+    const it = P.seq[i], g = P.groups[it.g] || { kicker: 'Trading', title: 'Market Mastery' };
+    hero += `<div class="focus">${esc(g.title)}<small>${esc(g.kicker)}, plan day ${i + 1} of ${P.seq.length}</small></div></div>${orbitDial(i)}</div>
+      <div class="legend">${it.p ? '<span><i style="--c:var(--py)"></i>Python</span>' : ''}${it.d ? '<span><i style="--c:var(--ds)"></i>DSA</span>' : ''}${it.t ? '<span><i style="--c:var(--tr)"></i>Trading</span>' : ''}
+      ${S.done[i] && S.done[i].m ? '<span class="chip gold">Minimum day</span>' : ''}</div></div>`;
+  } else {
+    const label = S.missed.includes(k) ? 'Missed' : type === 'Rest' ? 'Rest day' : type === 'Catch-up' ? 'Catch-up week' : type.startsWith('Eid') ? type : d < START ? 'Before the plan' : 'Free';
+    hero += `<div class="focus">${esc(label)}</div></div></div></div>`;
+  }
+  h += hero;
+  if (!isToday) h += `<div style="text-align:center"><button class="btn small ghost" data-nav="0">Back to today</button></div>`;
   if (d < START) h += `<div class="banner cu">The plan starts on ${fmt(START)}. Book 1 Days 1–${P.cal.doneUpto} are already done.</div>`;
   if (S.missed.includes(k)) h += `<div class="banner miss"><b>Marked as missed.</b> This day’s work moved to the next study day. <button class="btn small" data-unmiss="${k}">Undo</button></div>`;
   if (i === undefined && d >= START && !S.missed.includes(k)) {
-    if (type === 'Rest') h += `<div class="banner rest"><b>Friday · rest day</b><br>Then a 1-hour weekly review:</div>${checklist('friday.' + k, P.guide.friday)}`;
-    else if (type === 'Catch-up') h += `<div class="banner cu"><b>Catch-up week</b><br>No new material. Finish unfinished days, redo wrong answers, take the monthly self-test and fill the monthly review.</div>` + unfinishedList();
-    else if (type.startsWith('Eid')) h += `<div class="banner eid"><b>${type} · fully off</b><br>Eid Mubarak. Family first; the plan waits.</div>`;
+    if (type === 'Rest') h += `<div class="banner rest"><b>Friday is for rest.</b> Then take an hour for the weekly review.</div>${checklist('friday.' + k, P.guide.friday, 'var(--py)')}`;
+    else if (type === 'Catch-up') h += `<div class="banner cu"><b>Catch-up week.</b> No new material: finish unfinished days, redo wrong answers, take the monthly self-test and fill in the monthly review.</div>` + unfinishedList();
+    else if (type.startsWith('Eid')) h += `<div class="banner eid"><b>${type}: fully off.</b> Eid Mubarak. Family first; the plan waits.</div>`;
     else if (d > SCHED.end) h += `<div class="banner cu"><b>The plan is complete.</b> Every day of the journey is behind you.</div>`;
   }
   if (i !== undefined) {
-    const it = P.seq[i], g = P.groups[it.g] || { kicker: 'Trading', title: 'Market Mastery' };
-    const pct = itemPct(i), mday = S.done[i] && S.done[i].m;
-    h += `<div class="card hero glow" style="--acc:${it.p ? 'var(--py)' : it.dv ? 'var(--ds)' : 'var(--tr)'}">
-      <div class="row between"><div><div class="kicker">${esc(g.kicker)}</div><div style="font-weight:700;font-size:18px">${esc(g.title)}</div>
-      <div class="small muted">Plan day ${i + 1} of ${P.seq.length}${it.p ? ` · Phase ${it.p}` : ''}</div></div>
-      <div class="ring" style="--p:${Math.round(pct * 100)};--c:var(--gold)"><b>${Math.round(pct * 100)}%</b></div></div>
-      ${mday ? '<div class="chip gold" style="margin-top:8px">Minimum day</div>' : ''}</div>`;
+    const it = P.seq[i], mday = S.done[i] && S.done[i].m;
     const rv = it.p ? reviewFor(d) : [];
     const first = it.p && isFirstStudyOfMonth(i);
     if (rv.length || first) {
-      h += `<h2 style="--acc:var(--vio)">Start with 10 minutes of review</h2><div class="card">`;
-      if (first) h += `<div class="chip vio" style="margin-bottom:8px">Monthly self-test today · 30 min, 20 questions</div>`;
-      h += rv.map(([t, n]) => `<div class="row" style="margin:6px 0"><span class="chip vio">${t}</span><span>Day ${n} · ${esc(PYDAYS[n] || '')}</span></div>`).join('') + `</div>`;
+      h += `<h2 style="--acc:var(--vio)">Warm up with 10 minutes of review</h2><div class="card">`;
+      if (first) h += `<div class="chip vio" style="margin-bottom:10px">Monthly self-test today: 30 minutes, 20 questions</div>`;
+      h += rv.map(([t, n]) => `<div class="row" style="margin:8px 0"><span class="chip vio" style="min-width:92px;justify-content:center">${t}</span><span>Day ${n}: ${esc(PYDAYS[n] || '')}</span></div>`).join('') + `</div>`;
     }
-    h += `<h2>Today’s plan</h2>`;
+    h += `<h2>Today’s plan</h2><div class="path">`;
     for (const [s, lab, time, c] of slotsOf(it)) {
-      let txt = it[s], extra = '';
-      if (s === 'd') { extra = ` · Volume ${it.dv}`; }
-      if (s === 't') { extra = ` · Volume ${it.tv} · ${it.tm}`; }
       if (s === 'a' && !it.p) continue;
+      let meta = time;
+      if (s === 'd') meta = `Volume ${it.dv}`;
+      if (s === 't') meta = `Volume ${it.tv}, ${it.tm}`;
       const done = isDone(i, s);
-      h += `<div class="task ${done ? 'done' : ''}" style="--c:${c}"><button class="tick" data-tick="${i}:${s}" aria-label="Mark done">${done ? '&#10003;' : ''}</button>
-        <div><div class="lab">${lab}${time ? ' · ' + time : ''}${extra}</div><div class="tt">${esc(txt)}</div></div></div>`;
+      h += `<div class="task ${done ? 'done' : ''}" style="--c:${c}" id="task-${s}"><button class="tick" data-tick="${i}:${s}" aria-pressed="${done}" aria-label="Mark ${lab} done">${CHECK}</button>
+        <div class="body"><div class="lab"><span>${lab}</span><em>${meta}</em></div><div class="tt">${esc(it[s])}</div></div></div>`;
     }
-    if (!it.p && it.dv) h += `<div class="task" style="--c:var(--gold)"><span class="tick" style="border-style:dashed"></span><div><div class="lab">Career · 2 h</div><div class="tt">Applications, a freelance gig or project polish</div></div></div>`;
-    if (d.getDay() === 6 && it.dv && !(it.dv === 1 && it.dc < 2)) h += `<div class="chip ds" style="margin:6px 0">Codeforces round tonight? Optional, no pressure.</div>`;
-    h += `<div class="row wrap" style="margin-top:14px">
-      <button class="btn" data-minday="${i}">${mday ? 'Undo minimum day' : 'Bad day? Do the 45-min minimum'}</button>
+    if (!it.p && it.dv) h += `<div class="task" style="--c:var(--gold)"><span class="tick" style="border-style:dashed"></span><div class="body"><div class="lab"><span>Career</span><em>2 h</em></div><div class="tt">Applications, a freelance gig or project polish</div></div></div>`;
+    h += `</div>`;
+    if (d.getDay() === 6 && it.dv && !(it.dv === 1 && it.dc < 2)) h += `<div class="chip ds" style="margin:8px 0">Codeforces round tonight? Optional, no pressure.</div>`;
+    h += `<div class="grid2" style="margin-top:16px">
+      <button class="btn" data-minday="${i}">${mday ? 'Undo minimum day' : 'Bad day: 45-min minimum'}</button>
       <button class="btn danger" data-miss="${k}">I missed this day</button></div>`;
   }
   h += `<h2>This week</h2>${weekStrip(d)}`;
   view.innerHTML = h;
   view.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { const n = +b.dataset.nav; cursor = n === 0 ? todayISO() : iso(addDays(parse(cursor), n)); renderToday(); });
-  view.querySelectorAll('[data-tick]').forEach(b => b.onclick = () => { const [i, s] = b.dataset.tick.split(':'); toggle(+i, s); renderToday(); });
+  view.querySelectorAll('[data-tick]').forEach(b => b.onclick = () => { const [i, s] = b.dataset.tick.split(':'); toggle(+i, s); const was = isDone(+i, s); renderToday();
+    if (was) { const el = $('#task-' + s); if (el) el.classList.add('burst'); } });
   view.querySelectorAll('[data-minday]').forEach(b => b.onclick = () => { const i = +b.dataset.minday; S.done[i] ||= {}; S.done[i].m = !S.done[i].m; save(); if (S.done[i].m) showMinimum(); renderToday(); });
   view.querySelectorAll('[data-miss]').forEach(b => b.onclick = () => confirmMiss(b.dataset.miss));
   view.querySelectorAll('[data-unmiss]').forEach(b => b.onclick = () => { S.missed = S.missed.filter(x => x !== b.dataset.unmiss); save(); schedule(); renderToday(); toast('Restored. Later days moved back.'); });
@@ -200,13 +222,14 @@ function renderToday() {
 }
 function isFirstStudyOfMonth(i) { if (i === 0) return false; const a = SCHED.dateOf[i], b = SCHED.dateOf[i - 1]; return a.getMonth() !== b.getMonth(); }
 function weekStrip(d) {
-  let h = '<div class="grid3" style="grid-template-columns:repeat(7,1fr);gap:5px">';
+  let h = '<div class="week">';
   const ws = addDays(d, -((d.getDay() + 1) % 7)); // Saturday
   for (let k = 0; k < 7; k++) {
     const x = addDays(ws, k), key = iso(x), i = SCHED.byDate[key], t = dayType(x);
     const p = i !== undefined ? itemPct(i) : 0;
-    const cls = S.missed.includes(key) ? 'miss' : t === 'Rest' ? 'rest' : t.startsWith('Eid') ? 'eid' : t === 'Catch-up' ? 'cu' : '';
-    h += `<button class="btn ${key === cursor ? 'primary' : ''}" data-day="${key}" style="padding:8px 0;font-size:11px;${cls ? 'opacity:.75' : ''}">${WD[x.getDay()][0]}<br><b>${x.getDate()}</b><br>${i !== undefined ? Math.round(p * 100) + '%' : t === 'Rest' ? 'rest' : t === 'Catch-up' ? 'c-up' : t.startsWith('Eid') ? 'Eid' : '–'}</button>`;
+    const off = i === undefined;
+    const sub = i !== undefined ? `<div class="mini"><i style="width:${Math.round(p * 100)}%"></i></div>` : `<span class="small">${S.missed.includes(key) ? 'missed' : t === 'Rest' ? 'rest' : t === 'Catch-up' ? 'catch-up' : t.startsWith('Eid') ? 'Eid' : ''}</span>`;
+    h += `<button class="${key === cursor ? 'on' : ''} ${off ? 'off' : ''}" data-day="${key}" aria-label="${fmt(x)}">${WD[x.getDay()]}<b>${x.getDate()}</b>${sub}</button>`;
   }
   return h + '</div>';
 }
@@ -217,7 +240,7 @@ function unfinishedList() {
     if (itemPct(i) < 1 && !(S.done[i] && S.done[i].m)) rows.push(i);
   }
   if (!rows.length) return `<div class="card"><b class="good">Nothing unfinished.</b> Use the week to revise and rest.</div>`;
-  return `<h2>Unfinished days (${rows.length})</h2>` + rows.slice(-30).reverse().map(i => `<button class="btn" style="width:100%;text-align:left;margin:4px 0" data-day="${iso(SCHED.dateOf[i])}">${fmtS(SCHED.dateOf[i])} · ${Math.round(itemPct(i) * 100)}% · ${esc((P.seq[i].a || P.seq[i].d || P.seq[i].t).slice(0, 60))}</button>`).join('');
+  return `<h2>Unfinished days (${rows.length})</h2>` + rows.slice(-30).reverse().map(i => `<button class="btn block" style="margin:5px 0" data-day="${iso(SCHED.dateOf[i])}">${fmtS(SCHED.dateOf[i])} · ${Math.round(itemPct(i) * 100)}% · ${esc((P.seq[i].a || P.seq[i].d || P.seq[i].t).slice(0, 60))}</button>`).join('');
 }
 function confirmMiss(k) {
   sheet(`<h2>Move this day’s work forward?</h2><p>The work planned for ${fmt(parse(k))} moves to the next study day, and every later day moves one study day too. Checkpoint dates update.</p>
@@ -238,12 +261,10 @@ function bindChecks() { view.querySelectorAll('[data-chk]').forEach(b => b.oncli
 function renderJourney() {
   const m = SCHED.m, now = parse(todayISO());
   const pyP = trackPct(it => it.p, 'a'), dsP = trackPct(it => it.dv, 'd'), trP = trackPct(it => it.tv, 't');
-  let h = `<div class="kicker">Part 1</div><h1>Your journey at a glance</h1>
-  <div class="grid4" style="margin-top:12px">
-    <div class="stat"><b style="color:var(--py)">${Math.round(pyP * 100)}%</b><span>Python track</span></div>
-    <div class="stat"><b style="color:var(--ds)">${Math.round(dsP * 100)}%</b><span>DSA track</span></div>
-    <div class="stat"><b style="color:var(--tr)">${Math.round(trP * 100)}%</b><span>Trading track</span></div>
-    <div class="stat"><b style="color:var(--gold)">${streak()}</b><span>Day streak</span></div></div>
+  const ringStat = (p, c, l) => `<div class="stat" style="display:grid;place-items:center;gap:8px;text-align:center"><div class="ring" style="--p:${Math.round(p * 100)};--c:${c}"><b>${Math.round(p * 100)}%</b></div><span>${l}</span></div>`;
+  let h = `<h1>Your journey</h1><p class="muted">${fmt(START)} to ${fmt(SCHED.end)}. Dates move with you when you mark a day as missed.</p>
+  <div class="grid4" style="margin-top:12px">${ringStat(pyP, 'var(--py)', 'Python')}${ringStat(dsP, 'var(--ds)', 'DSA')}${ringStat(trP, 'var(--tr)', 'Trading')}
+    <div class="stat" style="display:grid;place-items:center;text-align:center"><b style="font-size:40px;color:var(--gold);text-shadow:0 0 18px rgba(255,201,77,.5)">${streak()}</b><span>day streak</span></div></div>
   <h2>Master timeline</h2><div class="card" style="padding:10px">${gantt()}</div>
   <h2 style="--acc:var(--gold)">Checkpoints</h2>`;
   const cps = [[m.cp1, 'Analyst-ready', 'Apply for Junior Data Analyst and BI roles; start freelancing'], [m.cp2, 'Data-scientist-ready', 'Apply for Junior Data Scientist and ML roles'],
@@ -261,11 +282,11 @@ function gantt() {
   const rows = [];
   const span = f => { let a = null, b = null; P.seq.forEach((it, i) => { if (f(it)) { a ||= SCHED.dateOf[i]; b = SCHED.dateOf[i]; } }); return [a, b]; };
   rows.push(['PYTHON DATA SCIENCE']);
-  [['Phase 1 · Books 1–4', 1], ['Phase 2 · Books 5–6 + analyst', 2], ['Phase 3 · Book 7 + deploy', 3], ['Phase 4 · Book 8 + AI', 4]].forEach(([l, p]) => rows.push([l, ...span(it => it.p === p), '#3B82F6']));
+  [['Phase 1 · Books 1–4', 1], ['Phase 2 · Books 5–6 + analyst', 2], ['Phase 3 · Book 7 + deploy', 3], ['Phase 4 · Book 8 + AI', 4]].forEach(([l, p]) => rows.push([l, ...span(it => it.p === p), '#4C8DFF']));
   rows.push(['DSA & CONTESTS']);
-  for (let v = 1; v <= 6; v++) rows.push([`Volume ${v} · ${P.books.find(b => b.id === 'dsa' + v).title}`, ...span(it => it.dv === v), '#F97316']);
+  for (let v = 1; v <= 6; v++) rows.push([`Volume ${v} · ${P.books.find(b => b.id === 'dsa' + v).title}`, ...span(it => it.dv === v), '#FF8A3D']);
   rows.push(['TRADING']);
-  for (let v = 1; v <= 10; v++) rows.push([`Volume ${v}${v <= 3 ? ' · ' + P.books.find(b => b.id === 'tr' + v).title : ''}`, ...span(it => it.tv === v), '#10B981']);
+  for (let v = 1; v <= 10; v++) rows.push([`Volume ${v}${v <= 3 ? ' · ' + P.books.find(b => b.id === 'tr' + v).title : ''}`, ...span(it => it.tv === v), '#2EE6A6']);
   let y = 30, body = '';
   for (const r of rows) {
     if (r.length === 1) { y += 6; body += `<text x="0" y="${y}" font-size="10" fill="#A5B4FC" font-weight="600">${r[0]}</text>`; y += 14; continue; }
@@ -274,10 +295,10 @@ function gantt() {
     y += 17;
   }
   let ticks = '';
-  for (let yr = START.getFullYear(); yr <= t1.getFullYear(); yr++) for (const mo of [0, 6]) { const d = new Date(yr, mo, 1); if (d < t0 || d > t1) continue; ticks += `<line x1="${X(d)}" x2="${X(d)}" y1="16" y2="${y}" stroke="#26366B"/><text x="${X(d)}" y="12" font-size="9.5" fill="#7C88B8" text-anchor="middle">${MON[mo]} ’${String(yr).slice(2)}</text>`; }
+  for (let yr = START.getFullYear(); yr <= t1.getFullYear(); yr++) for (const mo of [0, 6]) { const d = new Date(yr, mo, 1); if (d < t0 || d > t1) continue; ticks += `<line x1="${X(d)}" x2="${X(d)}" y1="16" y2="${y}" stroke="rgba(160,175,255,.14)"/><text x="${X(d)}" y="12" font-size="9.5" fill="#7C88B8" text-anchor="middle">${MON[mo]} ’${String(yr).slice(2)}</text>`; }
   const now = parse(todayISO()); let you = '';
-  if (now >= t0 && now <= t1) you = `<line x1="${X(now)}" x2="${X(now)}" y1="16" y2="${y}" stroke="#F59E0B" stroke-width="2" stroke-dasharray="4 3"/><text x="${X(now) + 4}" y="${y - 2}" font-size="10" fill="#F59E0B" font-weight="700">you are here</text>`;
-  let cps = ''; for (const k of ['cp1', 'cp2', 'cp3', 'money']) { const d = SCHED.m[k]; cps += `<path d="M${X(d)} ${y + 2}l5 5l-5 5l-5-5z" fill="#F59E0B"/>`; }
+  if (now >= t0 && now <= t1) you = `<line x1="${X(now)}" x2="${X(now)}" y1="16" y2="${y}" stroke="#FFC94D" stroke-width="2" stroke-dasharray="4 3"/><text x="${X(now) + 4}" y="${y - 2}" font-size="10" fill="#FFC94D" font-weight="700">you are here</text>`;
+  let cps = ''; for (const k of ['cp1', 'cp2', 'cp3', 'money']) { const d = SCHED.m[k]; cps += `<path d="M${X(d)} ${y + 2}l5 5l-5 5l-5-5z" fill="#FFC94D"/>`; }
   return `<svg viewBox="0 0 ${W} ${y + 16}" width="100%" role="img" aria-label="Timeline of all three tracks">${ticks}${body}${you}${cps}</svg>`;
 }
 
@@ -299,9 +320,9 @@ function renderBooks() {
   for (const b of P.books.filter(b => b.track === bookTab)) {
     const [dn, tot, ids] = bookProgress(b); const c = trackColor[b.track];
     const a = ids.length ? SCHED.dateOf[ids[0]] : null, z = ids.length ? SCHED.dateOf[ids[ids.length - 1]] : null;
-    h += `<div class="card glow bk" style="--acc:${c};border-left:5px solid ${c}" data-book="${b.id}">
-      <div class="kicker">${b.track === 'py' ? 'Python From Zero to Strong' : b.track === 'dsa' ? 'DSA with C++ & Contest' : 'Market Mastery'} · ${b.track === 'py' ? 'Book' : 'Volume'} ${b.n}</div>
-      <div style="font-weight:700;font-size:17px;margin:2px 0 6px">${esc(b.title)}</div>
+    h += `<div class="card book" style="--c:${c};padding-left:22px" data-book="${b.id}" role="button" tabindex="0"><span class="spine"></span><span class="no">${b.n}</span>
+      <div class="kicker">${b.track === 'py' ? 'Python From Zero to Strong, book' : b.track === 'dsa' ? 'DSA with C++ & Contest, volume' : 'Market Mastery, volume'} ${b.n}</div>
+      <div class="title">${esc(b.title)}</div>
       ${bar(tot ? dn / tot : 0, c)}<div class="row between small muted" style="margin-top:6px"><span>${dn} / ${tot} ${b.track === 'py' ? 'days' : 'study days'} done</span><span>${a ? fmtS(a) + ' – ' + fmt(z) : ''}</span></div></div>`;
   }
   h += '</div>';
@@ -515,13 +536,7 @@ function renderGuide() {
 
 /* ---------------- MORE / SETTINGS ---------------- */
 function renderMore() {
-  view.innerHTML = `<h1>More</h1><div class="morelist">
-   <a href="#/calendar"><span>&#128197;</span><div><b>Calendar</b><div class="small muted">Month view, Eid and catch-up weeks</div></div></a>
-   <a href="#/review"><span>&#9998;</span><div><b>Monthly review</b><div class="small muted">Self-test scores and reflection</div></div></a>
-   <a href="#/trading"><span>&#128200;</span><div><b>Trading journal</b><div class="small muted">Paper trades with the 1% rule built in</div></div></a>
-   <a href="#/guide"><span>&#128214;</span><div><b>Study guide</b><div class="small muted">Routine, rules, revision, phases, breaks</div></div></a>
-   <a href="#/settings"><span>&#9881;</span><div><b>Backup and settings</b><div class="small muted">Export, import, missed days</div></div></a>
-   <a href="v8/index.html"><span>&#8634;</span><div><b>Old Comeback OS (V8)</b><div class="small muted">Tasks, grades, flashcards and your older records, same data</div></div></a></div>`;
+  view.innerHTML = `<h1>More</h1><div class="morelist"><a href="#/calendar" style="--c:var(--py)"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span><div><b>Calendar</b><div class="small muted">Month view with Fridays, Eid and catch-up weeks</div></div></a><a href="#/review" style="--c:var(--vio)"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 20h4l10.5-10.5a2.8 2.8 0 00-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span><div><b>Monthly review</b><div class="small muted">Self-test scores and reflection</div></div></a><a href="#/trading" style="--c:var(--tr)"><span class="ic"><svg viewBox="0 0 24 24"><path d="M3 17l5-5 4 4 8-9"/><path d="M15 7h5v5"/></svg></span><div><b>Trading journal</b><div class="small muted">Paper trades with the 1% rule built in</div></div></a><a href="#/guide" style="--c:var(--gold)"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg></span><div><b>Study guide</b><div class="small muted">Routine, rules, revision, phases and breaks</div></div></a><a href="#/settings" style="--c:var(--ds)"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M4.2 7.5l2.6 1.5M17.2 15l2.6 1.5M4.2 16.5l2.6-1.5M17.2 9l2.6-1.5"/><circle cx="12" cy="12" r="3.5"/></svg></span><div><b>Backup and settings</b><div class="small muted">Export, import and missed days</div></div></a><a href="v8/index.html" style="--c:#6C77AA"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 108-8 8 8 0 00-6 2.7"/><path d="M4 4v4h4"/></svg></span><div><b>Old Comeback OS (V8)</b><div class="small muted">Tasks, grades, flashcards and older records, same data</div></div></a></div>`;
 }
 function renderSettings() {
   view.innerHTML = `<h1>Backup and settings</h1>
@@ -549,7 +564,7 @@ function openSearch() {
   q.oninput = () => { const s = q.value.trim().toLowerCase(); if (s.length < 2) { $('#qr').innerHTML = ''; return; } const out = [];
     P.seq.forEach((it, i) => { const txt = [it.a, it.b, it.d, it.t].filter(Boolean).join(' · '); if (txt.toLowerCase().includes(s)) out.push(i); });
     $('#qr').innerHTML = out.slice(0, 40).map(i => { const it = P.seq[i]; const hit = [it.a, it.b, it.d, it.t].filter(x => x && x.toLowerCase().includes(s))[0];
-      return `<button class="btn" style="width:100%;text-align:left;margin:4px 0" data-q="${iso(SCHED.dateOf[i])}"><b>${fmtS(SCHED.dateOf[i])}</b> · ${esc(hit.slice(0, 90))}</button>`; }).join('') || '<div class="empty">Nothing found.</div>';
+      return `<button class="btn block" style="margin:5px 0" data-q="${iso(SCHED.dateOf[i])}"><b>${fmtS(SCHED.dateOf[i])}</b> · ${esc(hit.slice(0, 90))}</button>`; }).join('') || '<div class="empty">Nothing found.</div>';
     $('#qr').querySelectorAll('[data-q]').forEach(b => b.onclick = () => { cursor = b.dataset.q; closeSheet(); location.hash = '#/today'; renderToday(); }); };
 }
 
