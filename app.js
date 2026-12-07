@@ -175,7 +175,7 @@ function renderToday() {
   const isToday = k === todayISO();
   let h = `<div class="top"><div><div class="dateline"><span class="moon"></span><span class="eyebrow">${DAYNAMES[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}</span></div>
     <h1>${isToday ? `${greeting()}, <em>${esc(userName())}</em>.` : (d < parse(todayISO()) ? 'Looking back.' : 'Looking ahead.')}</h1></div>
-    <div class="row" style="gap:8px"><a class="iconbtn" href="#/search" aria-label="Search the plan">${IC.search}</a><a class="iconbtn" href="#/more" aria-label="Me">${IC.me}</a></div></div>
+    <div class="row" style="gap:8px"><a class="iconbtn" href="#/search" aria-label="Search the plan">${IC.search}</a><a class="iconbtn" href="#/settings" aria-label="Settings">${IC.gear}</a></div></div>
   <div class="daynav"><button class="btn" data-step="-1" aria-label="Previous day">&#8249;</button>
     ${isToday ? '<span class="chip gold" style="padding:8px 16px;font-size:14px">Today</span>' : '<button class="btn small outline-gold" data-nav="0">Back to today</button>'}
     <button class="btn" data-step="1" aria-label="Next day">&#8250;</button></div>`;
@@ -226,18 +226,18 @@ function renderToday() {
   h += `<div class="card calm"><div class="row between"><div class="row">${IC.redo.replace('<svg', '<svg style="width:26px;height:26px;fill:none;stroke:var(--tr);stroke-width:2"')}<b style="font-size:20px">Minimum day</b></div></div>
     <p class="muted" style="margin-top:6px">A rough day? 25 minutes of Python, one DSA problem, 5 minutes of trading and a one-line log keeps the chain alive.</p>
     <div class="row wrap" style="margin-top:12px"><button class="btn small" data-minday="${i}">${mday ? 'Undo minimum day' : 'Use a minimum day'}</button><button class="btn small danger" data-miss="${k}">I missed this day</button></div></div>`;
-  h += `<h2>This week</h2>${weekStrip(d)}`;
+  h += `<div class="row between"><h2>This week</h2><a class="btn small outline-gold" href="#/calendar">Full calendar</a></div>${weekStrip(d)}`;
   view.innerHTML = h; bindToday();
 }
 function orbitDial(i) {
   const it = P.seq[i]; const rings = [];
   const pyS = ['a', 'b'].filter(k => it[k] && it.p);
-  if (pyS.length) rings.push(['#9C8CFF', pyS.filter(k => isDone(i, k)).length / pyS.length]);
-  if (it.d) rings.push(['#F2A541', isDone(i, 'd') ? 1 : 0]);
-  if (it.t) rings.push(['#5FD6B5', isDone(i, 't') ? 1 : 0]);
+  if (pyS.length) rings.push(['var(--py)', pyS.filter(k => isDone(i, k)).length / pyS.length]);
+  if (it.d) rings.push(['var(--ds)', isDone(i, 'd') ? 1 : 0]);
+  if (it.t) rings.push(['var(--tr)', isDone(i, 't') ? 1 : 0]);
   const R = [56, 44, 32];
   const arcs = rings.map(([c, p], j) => { const r = R[j], L = 2 * Math.PI * r;
-    return `<circle class="track" cx="66" cy="66" r="${r}" stroke-width="8"/><circle class="arc" cx="66" cy="66" r="${r}" stroke-width="8" stroke="${c}" stroke-dasharray="${L.toFixed(1)}" stroke-dashoffset="${(L * (1 - p)).toFixed(1)}"/>`; }).join('');
+    return `<circle class="track" cx="66" cy="66" r="${r}" stroke-width="8"/><circle class="arc" cx="66" cy="66" r="${r}" stroke-width="8" style="stroke:${c}" stroke-dasharray="${L.toFixed(1)}" stroke-dashoffset="${(L * (1 - p)).toFixed(1)}"/>`; }).join('');
   return `<div class="orbit"><svg viewBox="0 0 132 132" aria-hidden="true">${arcs}</svg><div class="center"><div><b>${Math.round(itemPct(i) * 100)}%</b><span>today</span></div></div></div>`;
 }
 function shortText(t) { t = String(t).replace(/^Day \d+ · B\d · /, ''); return t.length > 60 ? t.slice(0, 58) + '…' : t; }
@@ -380,23 +380,23 @@ function gantt() {
   const rows = [];
   const span = f => { let a = null, b = null; P.seq.forEach((it, i) => { if (f(it)) { a ||= SCHED.dateOf[i]; b = SCHED.dateOf[i]; } }); return [a, b]; };
   rows.push(['PYTHON DATA SCIENCE']);
-  [['Phase 1 · Books 1–4', 1], ['Phase 2 · Books 5–6 + analyst', 2], ['Phase 3 · Book 7 + deploy', 3], ['Phase 4 · Book 8 + AI', 4]].forEach(([l, p]) => rows.push([l, ...span(it => it.p === p), '#4C8DFF']));
+  [['Phase 1 · Books 1–4', 1], ['Phase 2 · Books 5–6 + analyst', 2], ['Phase 3 · Book 7 + deploy', 3], ['Phase 4 · Book 8 + AI', 4]].forEach(([l, p]) => rows.push([l, ...span(it => it.p === p), 'var(--py)']));
   rows.push(['DSA & CONTESTS']);
-  for (let v = 1; v <= 6; v++) rows.push([`Volume ${v} · ${P.books.find(b => b.id === 'dsa' + v).title}`, ...span(it => it.dv === v), '#FF8A3D']);
+  for (let v = 1; v <= 6; v++) rows.push([`Volume ${v} · ${P.books.find(b => b.id === 'dsa' + v).title}`, ...span(it => it.dv === v), 'var(--ds)']);
   rows.push(['TRADING']);
-  for (let v = 1; v <= 10; v++) rows.push([`Volume ${v}${v <= 3 ? ' · ' + P.books.find(b => b.id === 'tr' + v).title : ''}`, ...span(it => it.tv === v), '#2EE6A6']);
+  for (let v = 1; v <= 10; v++) rows.push([`Volume ${v}${v <= 3 ? ' · ' + P.books.find(b => b.id === 'tr' + v).title : ''}`, ...span(it => it.tv === v), 'var(--tr)']);
   let y = 30, body = '';
   for (const r of rows) {
-    if (r.length === 1) { y += 6; body += `<text x="0" y="${y}" font-size="10" fill="#A5B4FC" font-weight="600">${r[0]}</text>`; y += 14; continue; }
+    if (r.length === 1) { y += 6; body += `<text x="0" y="${y}" font-size="10" style="fill:var(--muted)" font-weight="600">${r[0]}</text>`; y += 14; continue; }
     const [l, a, b, c] = r; if (!a) continue;
-    body += `<text x="0" y="${y + 4}" font-size="11.5" fill="#D6DCF5">${esc(l.length > 24 ? l.slice(0, 23) + '…' : l)}</text><rect x="${X(a)}" y="${y - 5}" width="${Math.max(X(b) - X(a), 3)}" height="11" rx="5.5" fill="${c}"/>`;
+    body += `<text x="0" y="${y + 4}" font-size="11.5" style="fill:var(--soft)">${esc(l.length > 24 ? l.slice(0, 23) + '…' : l)}</text><rect x="${X(a)}" y="${y - 5}" width="${Math.max(X(b) - X(a), 3)}" height="11" rx="5.5" style="fill:${c}"/>`;
     y += 17;
   }
   let ticks = '';
-  for (let yr = START.getFullYear(); yr <= t1.getFullYear(); yr++) for (const mo of [0, 6]) { const d = new Date(yr, mo, 1); if (d < t0 || d > t1) continue; ticks += `<line x1="${X(d)}" x2="${X(d)}" y1="16" y2="${y}" stroke="rgba(160,175,255,.14)"/><text x="${X(d)}" y="12" font-size="9.5" fill="#7C88B8" text-anchor="middle">${MON[mo]} ’${String(yr).slice(2)}</text>`; }
+  for (let yr = START.getFullYear(); yr <= t1.getFullYear(); yr++) for (const mo of [0, 6]) { const d = new Date(yr, mo, 1); if (d < t0 || d > t1) continue; ticks += `<line x1="${X(d)}" x2="${X(d)}" y1="16" y2="${y}" style="stroke:var(--line2)"/><text x="${X(d)}" y="12" font-size="9.5" style="fill:var(--dim)" text-anchor="middle">${MON[mo]} ’${String(yr).slice(2)}</text>`; }
   const now = parse(todayISO()); let you = '';
-  if (now >= t0 && now <= t1) you = `<line x1="${X(now)}" x2="${X(now)}" y1="16" y2="${y}" stroke="#FFC94D" stroke-width="2" stroke-dasharray="4 3"/><text x="${X(now) + 4}" y="${y - 2}" font-size="10" fill="#FFC94D" font-weight="700">you are here</text>`;
-  let cps = ''; for (const k of ['cp1', 'cp2', 'cp3', 'money']) { const d = SCHED.m[k]; cps += `<path d="M${X(d)} ${y + 2}l5 5l-5 5l-5-5z" fill="#FFC94D"/>`; }
+  if (now >= t0 && now <= t1) you = `<line x1="${X(now)}" x2="${X(now)}" y1="16" y2="${y}" style="stroke:var(--acc)" stroke-width="2" stroke-dasharray="4 3"/><text x="${X(now) + 4}" y="${y - 2}" font-size="10" style="fill:var(--acc)" font-weight="700">you are here</text>`;
+  let cps = ''; for (const k of ['cp1', 'cp2', 'cp3', 'money']) { const d = SCHED.m[k]; cps += `<path d="M${X(d)} ${y + 2}l5 5l-5 5l-5-5z" style="fill:var(--acc)"/>`; }
   return `<svg viewBox="0 0 ${W} ${y + 16}" width="100%" role="img" aria-label="Timeline of all three tracks">${ticks}${body}${you}${cps}</svg>`;
 }
 
@@ -634,11 +634,16 @@ function renderGuide() {
 
 /* ---------------- MORE / SETTINGS ---------------- */
 function renderMore() {
-  view.innerHTML = `<div class="eyebrow">Me</div><h1>${esc(userName())}</h1><p class="lede">Everything else in your journey.</p><div class="morelist"><a href="#/search" style="--c:var(--sky)"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span><div><b>Search the plan</b><div class="small muted">Find any topic, section or day</div></div></a><a href="#/career" style="--c:var(--gold)"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="7.5" width="18" height="12.5" rx="2.5"/><path d="M8.5 7.5V5.5a2 2 0 012-2h3a2 2 0 012 2v2M3 13h18"/></svg></span><div><b>Career kit</b><div class="small muted">Roles, applications, projects, freelancing, interviews</div></div></a><a href="#/calendar" style="--c:var(--py)"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span><div><b>Calendar</b><div class="small muted">Month view with Fridays, Eid and catch-up weeks</div></div></a><a href="#/review" style="--c:var(--vio)"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 20h4l10.5-10.5a2.8 2.8 0 00-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span><div><b>Monthly review</b><div class="small muted">Self-test scores and reflection</div></div></a><a href="#/trading" style="--c:var(--tr)"><span class="ic"><svg viewBox="0 0 24 24"><path d="M3 17l5-5 4 4 8-9"/><path d="M15 7h5v5"/></svg></span><div><b>Trading journal</b><div class="small muted">Paper trades with the 1% rule built in</div></div></a><a href="#/guide" style="--c:var(--gold)"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg></span><div><b>Study guide</b><div class="small muted">Routine, rules, revision, phases and breaks</div></div></a><a href="#/settings" style="--c:var(--ds)"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M4.2 7.5l2.6 1.5M17.2 15l2.6 1.5M4.2 16.5l2.6-1.5M17.2 9l2.6-1.5"/><circle cx="12" cy="12" r="3.5"/></svg></span><div><b>Backup and settings</b><div class="small muted">Export, import and missed days</div></div></a><a href="v8/index.html" style="--c:#6C77AA"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 108-8 8 8 0 00-6 2.7"/><path d="M4 4v4h4"/></svg></span><div><b>Old Comeback OS (V8)</b><div class="small muted">Tasks, grades, flashcards and older records, same data</div></div></a></div>`;
+  view.innerHTML = `<h1>More</h1><p class="lede">Everything else in your journey, ${esc(userName())}.</p><div class="morelist"><a href="#/search" style="--c:var(--sky)"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span><div><b>Search the plan</b><div class="small muted">Find any topic, section or day</div></div></a><a href="#/career" style="--c:var(--gold)"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="7.5" width="18" height="12.5" rx="2.5"/><path d="M8.5 7.5V5.5a2 2 0 012-2h3a2 2 0 012 2v2M3 13h18"/></svg></span><div><b>Career kit</b><div class="small muted">Roles, applications, projects, freelancing, interviews</div></div></a><a href="#/calendar" style="--c:var(--py)"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span><div><b>Calendar</b><div class="small muted">Month view with Fridays, Eid and catch-up weeks</div></div></a><a href="#/review" style="--c:var(--vio)"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 20h4l10.5-10.5a2.8 2.8 0 00-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span><div><b>Monthly review</b><div class="small muted">Self-test scores and reflection</div></div></a><a href="#/trading" style="--c:var(--tr)"><span class="ic"><svg viewBox="0 0 24 24"><path d="M3 17l5-5 4 4 8-9"/><path d="M15 7h5v5"/></svg></span><div><b>Trading journal</b><div class="small muted">Paper trades with the 1% rule built in</div></div></a><a href="#/guide" style="--c:var(--gold)"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg></span><div><b>Study guide</b><div class="small muted">Routine, rules, revision, phases and breaks</div></div></a><a href="#/settings" style="--c:var(--ds)"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M4.2 7.5l2.6 1.5M17.2 15l2.6 1.5M4.2 16.5l2.6-1.5M17.2 9l2.6-1.5"/><circle cx="12" cy="12" r="3.5"/></svg></span><div><b>Backup and settings</b><div class="small muted">Export, import and missed days</div></div></a><a href="v8/index.html" style="--c:#6C77AA"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 108-8 8 8 0 00-6 2.7"/><path d="M4 4v4h4"/></svg></span><div><b>Old Comeback OS (V8)</b><div class="small muted">Tasks, grades, flashcards and older records, same data</div></div></a></div>`;
 }
+const THEMES = [['gold', 'Gold night', ['#0B0D17', '#F5C86A', '#9C8CFF', '#5FD6B5']], ['ember', 'Ember', ['#0E0B0A', '#FF8A4C', '#FFB36B', '#E86A5F']],
+  ['ocean', 'Ocean', ['#061219', '#3DDBC9', '#5AA9FF', '#FFB86B']], ['violet', 'Violet', ['#0D0A1A', '#B49BFF', '#FF8FC7', '#5FE3B4']], ['day', 'Daylight', ['#F5F3EE', '#C98A12', '#5B5BD6', '#12A37A']]];
+function applyTheme() { const t = (S && S.settings.theme) || 'gold'; if (t === 'gold') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', t);
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#0B0D17'; }
 function renderSettings() {
   view.innerHTML = `<h1>Settings</h1>
   <div class="card"><label style="margin-top:0">Your name</label><input id="nm" value="${esc(userName())}"></div>
+  <div class="card"><label style="margin-top:0">Colour theme</label><div class="themes">${THEMES.map(([k, n, sw]) => `<button class="theme ${((S.settings.theme || 'gold') === k) ? 'on' : ''}" data-theme-pick="${k}" style="background:${sw[0]};color:${k === 'day' ? '#1B1B2F' : '#F3F1EA'}"><div class="sw">${sw.slice(1).map(c => `<i style="background:${c}"></i>`).join('')}</div><b>${n}</b></button>`).join('')}</div></div>
   <div class="card"><b>Backup</b><p class="small muted">Saves everything in the app’s database, including data from older Comeback OS versions, to one JSON file.</p>
     <div class="row wrap"><button class="btn primary" id="exp">Export backup</button><label class="btn" style="margin:0;color:var(--ink)">Import backup<input type="file" id="imp" accept=".json" class="hidden"></label></div></div>
   <div class="card"><b>Missed days</b><p class="small muted">${S.missed.length} study day(s) marked as missed. Each one moves the rest of the plan one study day later.</p>
@@ -646,6 +651,7 @@ function renderSettings() {
     <div class="row wrap" style="margin-top:10px"><button class="btn" id="mrange">Mark range</button><button class="btn danger" id="mclear">Clear all missed days</button></div></div>
   <div class="card"><b>About</b><p class="small muted">Comeback OS · The Whole Journey ${P.version}. Plan starts ${fmt(START)}. Works offline once opened. Data stays on this device unless you export it.</p></div>`;
   $('#nm').oninput = e => { S.settings.name = e.target.value; save(); };
+  view.querySelectorAll('[data-theme-pick]').forEach(b => b.onclick = () => { S.settings.theme = b.dataset.themePick; save(); applyTheme(); renderSettings(); });
   $('#exp').onclick = async () => { const all = await DB.all(); const blob = new Blob([JSON.stringify({ app: 'comeback-os', exported: new Date().toISOString(), kv: all }, null, 1)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `comeback-backup-${todayISO()}.json`; a.click(); toast('Backup downloaded'); };
   $('#imp').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const j = JSON.parse(await f.text()); const kv = j.kv || j;
@@ -670,7 +676,7 @@ function openSearch() {
 
 /* ---------------- router ---------------- */
 const ROUTES = { search: () => { renderMore(); openSearch(); }, focus: renderFocus, today: renderToday, journey: renderJourney, books: renderBooks, career: renderCareer, more: renderMore, calendar: renderCalendar, review: renderReview, trading: renderTrading, guide: renderGuide, settings: renderSettings };
-const TABOF = { search: 'more', calendar: 'more', review: 'more', trading: 'more', guide: 'more', settings: 'more' };
+const TABOF = { search: 'more', review: 'more', trading: 'more', guide: 'more', settings: 'more' };
 function go(h) { location.hash = h; }
 function route() {
   clearInterval(focusTick);
@@ -685,6 +691,7 @@ window.addEventListener('hashchange', () => { route(); scrollTo(0, 0); });
 (async function init() {
   await DB.open();
   S = (await DB.get(KEY)) || blank();
+  applyTheme();
   const b = blank(); for (const k of Object.keys(b)) if (S[k] === undefined) S[k] = b[k];
   schedule();
   save();
