@@ -209,3 +209,25 @@ td{padding:12px;border-top:1px solid var(--line);vertical-align:top;color:var(--
 svg text{font-family:var(--sans)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 label.btn{text-transform:none;letter-spacing:0;font-size:15px;margin:0;color:var(--ink)}
+
+/* restored: orbit dial, legend, review rows, week strip */
+.orbit{width:132px;height:132px;position:relative}
+.orbit svg{width:100%;height:100%;transform:rotate(-90deg)}
+.orbit .track{fill:none;stroke:rgba(180,184,230,.10)}
+.orbit .arc{fill:none;stroke-linecap:round;transition:stroke-dashoffset .8s ease}
+.orbit .center{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.orbit .center b{font:700 30px/1 var(--serif)}
+.orbit .center span{display:block;font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-top:3px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:14px;font-size:13.5px;color:var(--soft);position:relative;z-index:1}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:var(--c)}
+.rvrow{display:grid;grid-template-columns:104px 1fr;gap:12px;align-items:center;margin:10px 0;color:var(--soft);font-size:16px}
+.rvrow .chip{justify-content:center}
+.daynav{margin:-6px 0 6px}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.week button{border:1px solid var(--line2);border-radius:16px;padding:9px 0;background:var(--surface);cursor:pointer;color:var(--muted);font-size:11.5px;font-weight:600;line-height:1.3}
+.week button b{display:block;font:700 20px/1.2 var(--serif);color:var(--ink)}
+.week button .mini{height:4px;margin:6px 9px 0;border-radius:4px;background:rgba(180,184,230,.12);overflow:hidden}
+.week button .mini i{display:block;height:100%;background:var(--gold)}
+.week button.on{border-color:var(--gold);background:rgba(245,200,106,.12);color:var(--gold)}
+.week button.on b{color:var(--gold)}
+.week button.off{opacity:.55}

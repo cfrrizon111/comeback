@@ -153,6 +153,8 @@ const IC = {
   gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M4.2 7.5l2 1.2M17.8 15.3l2 1.2M4.2 16.5l2-1.2M17.8 8.7l2-1.2"/><circle cx="12" cy="12" r="7"/></svg>',
   redo: '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 11-2.4-5.7"/><path d="M20 4v5h-5"/></svg>',
   cup: '<svg viewBox="0 0 24 24"><path d="M5 8h11v5a5.5 5.5 0 01-11 0z"/><path d="M16 9.5h1.5a2.5 2.5 0 010 5H16"/></svg>',
+  search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>',
+  me: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.5-4 4.3-5.5 7.5-5.5s6 1.5 7.5 5.5"/></svg>',
 };
 const DAYNAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -173,8 +175,10 @@ function renderToday() {
   const isToday = k === todayISO();
   let h = `<div class="top"><div><div class="dateline"><span class="moon"></span><span class="eyebrow">${DAYNAMES[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}</span></div>
     <h1>${isToday ? `${greeting()}, <em>${esc(userName())}</em>.` : (d < parse(todayISO()) ? 'Looking back.' : 'Looking ahead.')}</h1></div>
-    <a class="iconbtn" href="#/settings" aria-label="Settings">${IC.gear}</a></div>`;
-  if (!isToday) h += `<button class="btn small outline-gold" data-nav="0">Back to today</button>`;
+    <div class="row" style="gap:8px"><a class="iconbtn" href="#/search" aria-label="Search the plan">${IC.search}</a><a class="iconbtn" href="#/more" aria-label="Me">${IC.me}</a></div></div>
+  <div class="daynav"><button class="btn" data-step="-1" aria-label="Previous day">&#8249;</button>
+    ${isToday ? '<span class="chip gold" style="padding:8px 16px;font-size:14px">Today</span>' : '<button class="btn small outline-gold" data-nav="0">Back to today</button>'}
+    <button class="btn" data-step="1" aria-label="Next day">&#8250;</button></div>`;
   if (i === undefined) {
     if (d < START) h += `<div class="banner">The plan starts on <b>${fmt(START)}</b>. Book 1 Days 1–${P.cal.doneUpto} are already done.</div>`;
     else if (S.missed.includes(k)) h += `<div class="banner miss"><b>Marked as missed.</b> This day’s work moved to the next study day. <button class="btn small" data-unmiss="${k}">Undo</button></div>`;
@@ -182,6 +186,7 @@ function renderToday() {
     else if (type === 'Catch-up') h += `<div class="card brief"><div class="eyebrow gold">Catch-up week</div><h2 style="margin-top:8px">No new material this week.</h2><p>Finish unfinished days, redo wrong answers, take the monthly self-test and fill in the monthly review.</p></div>` + unfinishedList();
     else if (type.startsWith('Eid')) h += `<div class="card brief"><div class="eyebrow gold">${type}</div><h2 style="margin-top:8px">Eid Mubarak.</h2><p>Fully off. Family first; the plan waits.</p></div>`;
     else if (d > SCHED.end) h += `<div class="card brief"><h2>The plan is complete.</h2><p>Every day of the journey is behind you.</p></div>`;
+    h += `<h2>This week</h2>${weekStrip(d)}`;
     view.innerHTML = h; bindToday(); return;
   }
   const it = P.seq[i], bi = currentBookInfo(i), slots = slotsOf(it).filter(([s]) => !(s === 'a' && !it.p));
@@ -191,7 +196,8 @@ function renderToday() {
   h += `<div class="card warm"><div class="eyebrow gold" style="position:relative;z-index:1">${esc(bi.label)}</div>
     <div class="hero"><div><div class="bignum">${bi.cur}<small>/ ${bi.tot}</small></div>
       <p style="font-size:17px;margin-top:12px">${esc(bi.sub)} · ${bi.tot - bi.cur} days to go</p></div>
-      <div class="donering" style="--p:${slots.length ? Math.round(doneN / slots.length * 100) : 0}"><div><div><b>${doneN}<small>/${slots.length}</small></b><span>DONE</span></div></div></div></div>
+      ${orbitDial(i)}</div>
+    <div class="legend">${it.p ? '<span><i style="--c:var(--py)"></i>Python</span>' : ''}${it.d ? '<span><i style="--c:var(--ds)"></i>DSA</span>' : ''}${it.t ? '<span><i style="--c:var(--tr)"></i>Trading</span>' : ''}<span class="muted">${doneN} of ${slots.length} done</span></div>
     <div class="row wrap" style="margin-top:16px;position:relative;z-index:1">
       <span class="btn outline-warm small">${IC.flame}${st ? st + '-day streak' : 'Start a streak today'}</span>
       <span class="btn outline-gold small">${IC.star}Plan day ${i + 1}</span>${mday ? '<span class="chip gold">Minimum day</span>' : ''}</div>
@@ -202,12 +208,12 @@ function renderToday() {
   let brief = '';
   if (next) brief += `<div class="brow"><span class="ic">${IC.play}</span><div>Start with <b>${esc(next[1])}</b>${next[0] === 'a' ? ': ' + esc(shortText(it.a)) : ''}.</div></div>`;
   else brief += `<div class="brow"><span class="ic">${IC.star}</span><div>Everything for today is done. <span class="g">Rest well.</span></div></div>`;
-  if (rv.length) brief += `<div class="brow"><span class="ic">${IC.redo}</span><div>Warm up with 10 minutes of review: ${rv.map(([t, n]) => `<b>Day ${n}</b> <span class="muted">(${t.toLowerCase()})</span>`).join(', ')}.</div></div>`;
   if (first) brief += `<div class="brow"><span class="ic">${IC.chat}</span><div>It’s the first study day of the month: time for your <span class="g">monthly self-test</span>.</div></div>`;
   if (d.getDay() === 6 && it.dv && !(it.dv === 1 && it.dc < 2)) brief += `<div class="brow"><span class="ic">${IC.spark}</span><div>A Codeforces round tonight is <span class="g">optional</span>. No pressure.</div></div>`;
   h += `<div class="card brief"><div class="row between"><span class="eyebrow gold">${isToday ? (new Date().getHours() < 12 ? 'Morning brief' : 'Evening brief') : 'Brief'}</span></div>${brief}</div>`;
+  if (rv.length) h += `<h2>Warm up with 10 minutes of review</h2><div class="card">${rv.map(([t, n]) => `<div class="rvrow"><span class="chip vio">${t}</span><span>Day ${n}: ${esc(PYDAYS[n] || '')}</span></div>`).join('')}</div>`;
   // plan
-  h += `<div class="card"><div class="eyebrow">Today’s plan</div><div style="margin-top:10px">`;
+  h += `<h2>Today’s plan</h2><div class="card"><div class="eyebrow" style="display:none">Today’s plan</div><div style="margin-top:10px">`;
   for (const [s, lab, time, c] of slots) {
     let meta = time; if (s === 'd') meta = `Volume ${it.dv} · 1 h`; if (s === 't') meta = `Volume ${it.tv} · ${it.tm}`;
     const done = isDone(i, s);
@@ -220,11 +226,24 @@ function renderToday() {
   h += `<div class="card calm"><div class="row between"><div class="row">${IC.redo.replace('<svg', '<svg style="width:26px;height:26px;fill:none;stroke:var(--tr);stroke-width:2"')}<b style="font-size:20px">Minimum day</b></div></div>
     <p class="muted" style="margin-top:6px">A rough day? 25 minutes of Python, one DSA problem, 5 minutes of trading and a one-line log keeps the chain alive.</p>
     <div class="row wrap" style="margin-top:12px"><button class="btn small" data-minday="${i}">${mday ? 'Undo minimum day' : 'Use a minimum day'}</button><button class="btn small danger" data-miss="${k}">I missed this day</button></div></div>`;
+  h += `<h2>This week</h2>${weekStrip(d)}`;
   view.innerHTML = h; bindToday();
+}
+function orbitDial(i) {
+  const it = P.seq[i]; const rings = [];
+  const pyS = ['a', 'b'].filter(k => it[k] && it.p);
+  if (pyS.length) rings.push(['#9C8CFF', pyS.filter(k => isDone(i, k)).length / pyS.length]);
+  if (it.d) rings.push(['#F2A541', isDone(i, 'd') ? 1 : 0]);
+  if (it.t) rings.push(['#5FD6B5', isDone(i, 't') ? 1 : 0]);
+  const R = [56, 44, 32];
+  const arcs = rings.map(([c, p], j) => { const r = R[j], L = 2 * Math.PI * r;
+    return `<circle class="track" cx="66" cy="66" r="${r}" stroke-width="8"/><circle class="arc" cx="66" cy="66" r="${r}" stroke-width="8" stroke="${c}" stroke-dasharray="${L.toFixed(1)}" stroke-dashoffset="${(L * (1 - p)).toFixed(1)}"/>`; }).join('');
+  return `<div class="orbit"><svg viewBox="0 0 132 132" aria-hidden="true">${arcs}</svg><div class="center"><div><b>${Math.round(itemPct(i) * 100)}%</b><span>today</span></div></div></div>`;
 }
 function shortText(t) { t = String(t).replace(/^Day \d+ · B\d · /, ''); return t.length > 60 ? t.slice(0, 58) + '…' : t; }
 function bindToday() {
   view.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { cursor = todayISO(); renderToday(); });
+  view.querySelectorAll('[data-step]').forEach(b => b.onclick = () => { cursor = iso(addDays(parse(cursor), +b.dataset.step)); renderToday(); });
   view.querySelectorAll('[data-tick]').forEach(b => b.onclick = () => { const [i, s] = b.dataset.tick.split(':'); toggle(+i, s); renderToday(); });
   view.querySelectorAll('[data-focus]').forEach(b => b.onclick = () => { const it = P.seq[SCHED.byDate[cursor]]; const s = b.dataset.focus;
     FOCUS.pick = { s, label: { a: 'Python book-day', b: 'Python add-on', d: 'DSA', t: 'Trading' }[s], c: { a: 'var(--py)', b: 'var(--py)', d: 'var(--ds)', t: 'var(--tr)' }[s], i: SCHED.byDate[cursor] }; go('#/focus'); });
@@ -651,7 +670,7 @@ function openSearch() {
 
 /* ---------------- router ---------------- */
 const ROUTES = { search: () => { renderMore(); openSearch(); }, focus: renderFocus, today: renderToday, journey: renderJourney, books: renderBooks, career: renderCareer, more: renderMore, calendar: renderCalendar, review: renderReview, trading: renderTrading, guide: renderGuide, settings: renderSettings };
-const TABOF = { search: 'more', career: 'more', calendar: 'more', review: 'more', trading: 'more', guide: 'more', settings: 'more' };
+const TABOF = { search: 'more', calendar: 'more', review: 'more', trading: 'more', guide: 'more', settings: 'more' };
 function go(h) { location.hash = h; }
 function route() {
   clearInterval(focusTick);
