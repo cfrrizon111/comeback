@@ -173,7 +173,7 @@ function currentBookInfo(i) {
 function renderToday() {
   const d = parse(cursor), k = cursor, i = SCHED.byDate[k], type = dayType(d);
   const isToday = k === todayISO();
-  let h = `<div class="top"><div><div class="dateline"><span class="moon"></span><span class="eyebrow">${DAYNAMES[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}</span></div>
+  let h = `<div class="top"><div><div class="dateline"><span class="moon"></span><span class="eyebrow">${DAYNAMES[d.getDay()].slice(0, 3)} ${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}</span></div>
     <h1>${isToday ? `${greeting()}, <em>${esc(userName())}</em>.` : (d < parse(todayISO()) ? 'Looking back.' : 'Looking ahead.')}</h1></div>
     <div class="row" style="gap:8px"><a class="iconbtn" href="#/search" aria-label="Search the plan">${IC.search}</a><a class="iconbtn" href="#/settings" aria-label="Settings">${IC.gear}</a></div></div>
   <div class="daynav"><button class="btn" data-step="-1" aria-label="Previous day">&#8249;</button>
@@ -195,7 +195,7 @@ function renderToday() {
   let dots = ''; for (let j = 1; j <= dotsN; j++) { const n = off + j; dots += `<i class="${n < bi.cur ? 'on' : n === bi.cur ? 'now' : ''}"></i>`; }
   h += `<div class="card warm"><div class="eyebrow gold" style="position:relative;z-index:1">${esc(bi.label)}</div>
     <div class="hero"><div><div class="bignum">${bi.cur}<small>/ ${bi.tot}</small></div>
-      <p style="font-size:17px;margin-top:12px">${esc(bi.sub)} · ${bi.tot - bi.cur} days to go</p></div>
+      <p style="font-size:14px;margin-top:8px">${esc(bi.sub)} · ${bi.tot - bi.cur} days to go</p></div>
       ${orbitDial(i)}</div>
     <div class="legend">${it.p ? '<span><i style="--c:var(--py)"></i>Python</span>' : ''}${it.d ? '<span><i style="--c:var(--ds)"></i>DSA</span>' : ''}${it.t ? '<span><i style="--c:var(--tr)"></i>Trading</span>' : ''}<span class="muted">${doneN} of ${slots.length} done</span></div>
     <div class="row wrap" style="margin-top:16px;position:relative;z-index:1">
@@ -696,5 +696,9 @@ window.addEventListener('hashchange', () => { route(); scrollTo(0, 0); });
   schedule();
   save();
   route();
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(() => {});
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded) { reloaded = true; location.reload(); } });
+  }
 })();
